@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Інтерактивна Вікторина</title>
+    <style>
+        /* ==================== 1. Основні Стилі ==================== */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f4f7f6;
+            color: #333;
+            overflow: hidden; /* Щоб анімації не створювали скролл */
+        }
+
+        .container {
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            width: 90%;
+            max-width: 600px;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+            overflow: hidden; /* Для коректної роботи анімації слайдів */
+        }
+
+        /* ==================== 2. Сцена та Переходи (Анімація) ==================== */
+        .screen {
+            display: none;
+            width: 100%;
+            /* Початкова позиція для наступного слайда */
+            position: absolute;
+            top: 0;
+            left: 0;
+            padding: 30px;
+            box-sizing: border-box;
+            background-color: #fff;
+            border-radius: 12px;
+            transition: transform 0.5s ease-out, opacity 0.5s ease-out;
+        }
+
+        .screen.active {
+            display: block;
+            position: static;
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* Анімація: Старий екран від'їжджає вліво, новий приїжджає справа */
+        .slide-out-left {
+            opacity: 0;
+            transform: translateX(-100%);
+        }
+
+        .slide-in-right {
+            opacity: 0;
+            transform: translateX(100%);
+        }
+
+        /* ==================== 3. Стилі Вікторини ==================== */
+        h2 {
+            color: #4a90e2;
+            margin-bottom: 25px;
+        }
+
+        .question-text {
+            font-size: 1.3em;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .options-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .option-button {
+            background-color: #e0f7fa;
+            color: #00796b;
+            border: none;
+            border-radius: 8px;
+            padding: 15px 20px;
+            margin: 8px 0;
+            width: 100%;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+            font-size: 1em;
+            font-weight: 500;
+            text-align: left;
+        }
+
+        .option-button:hover {
+            background-color: #b2ebf2;
+        }
+
+        .option-button:active {
+            transform: scale(0.98);
+        }
+
+        /* Стилі для екрану результатів */
+        #results-screen h2 {
+            color: #e94e77;
+        }
+        #score {
+            font-size: 2.5em;
+            color: #4CAF50;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        .restart-button, .show-history-button, .back-button {
+            background-color: #4a90e2;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 25px;
+            margin-top: 15px;
+            cursor: pointer;
+            font-size: 1.1em;
+            transition: background-color 0.3s;
+        }
+
+        .restart-button:hover, .show-history-button:hover, .back-button:hover {
+            background-color: #3b7ad1;
+        }
+
+        /* ==================== 4. Стилі Історії ==================== */
+        #history-list {
+            list-style: none;
+            padding: 0;
+            max-height: 300px;
+            overflow-y: auto;
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        #history-list li {
+            background-color: #f0f0f0;
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.95em;
+        }
+
+        .correct-history {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+
+        .date-history {
+             font-size: 0.85em;
+             color: #666;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="start-screen" class="screen active">
+            <h2>Ласкаво просимо до Вікторини!</h2>
+            <p>Перевірте свої знання, відповідаючи на питання.</p>
+            <button class="restart-button" onclick="startQuiz()">Почати Вікторину</button>
+            <button class="show-history-button" onclick="showScreen('history-screen')">Історія Результатів</button>
+        </div>
+
+        <div id="quiz-screen" class="screen">
+            <h3 id="question-counter">Питання 1/N</h3>
+            <p class="question-text" id="question-text"></p>
+            <ul id="options-list" class="options-list">
+                </ul>
+        </div>
+
+        <div id="results-screen" class="screen">
+            <h2>🎉 Вікторину Завершено! 🎉</h2>
+            <p>Ваш результат:</p>
+            <div id="score">0/0</div>
+            <button class="restart-button" onclick="showScreen('start-screen')">Почати Нову Вікторину</button>
+            <button class="show-history-button" onclick="showScreen('history-screen')">Переглянути Історію</button>
+        </div>
+
+        <div id="history-screen" class="screen">
+            <h2>📜 Історія Результатів</h2>
+            <ul id="history-list">
+                </ul>
+            <button class="back-button" onclick="showScreen('start-screen')">Назад</button>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 1. Дані Вікторини ====================
+        const quizData = [
+            {
+                question: "Яка столиця України?",
+                options: ["Львів", "Київ", "Одеса", "Харків"],
+                answer: "Київ"
+            },
+            {
+                question: "Скільки місяців у році?",
+                options: ["10", "11", "12", "13"],
+                answer: "12"
+            },
+            {
+                question: "Яке хімічне позначення води?",
+                options: ["CO2", "O2", "H2O", "NaCl"],
+                answer: "H2O"
+            },
+            {
+                question: "Якого кольору небо?",
+                options: ["Синє", "Червоне", "Чорне", "Через релеївське розсіювання. Короткі хвилі світла, такі як синій та фіолетовий, розсіюються набагато сильніше, ніж довгі, тому небо здається нам блакитним"],
+                answer: "Через релеївське розсіювання. Короткі хвилі світла, такі як синій та фіолетовий, розсіюються набагато сильніше, ніж довгі, тому небо здається нам блакитним"
+            },
+        ];
+
+        // ==================== 2. Змінні Стан Вікторини ====================
+        let currentQuestionIndex = 0;
+        let correctAnswersCount = 0;
+        const totalQuestions = quizData.length;
+
+        // ==================== 3. Функції Управління Екранами та Анімацією ====================
+
+        /**
+         * Перемикає відображуваний екран з анімацією.
+         * @param {string} targetScreenId - ID екрану, який потрібно показати.
+         */
+        function showScreen(targetScreenId) {
+            const screens = document.querySelectorAll('.screen');
+            let currentActive = null;
+            let targetScreen = document.getElementById(targetScreenId);
+
+            // Визначаємо активний екран
+            screens.forEach(screen => {
+                if (screen.classList.contains('active')) {
+                    currentActive = screen;
+                }
+            });
+
+            // Обробляємо анімацію
+            if (currentActive && currentActive.id !== targetScreenId) {
+                // Додаємо клас для анімації виїзду
+                currentActive.classList.add('slide-out-left');
+
+                // Після завершення анімації (0.5s), приховуємо старий і показуємо новий
+                setTimeout(() => {
+                    currentActive.classList.remove('active', 'slide-out-left');
+                    
+                    // Налаштовуємо новий екран для анімації в'їзду
+                    targetScreen.classList.add('slide-in-right');
+                    targetScreen.style.display = 'block'; // Потрібно для анімації
+
+                    // Невеликий тайм-аут для спрацьовування transition
+                    setTimeout(() => {
+                        targetScreen.classList.remove('slide-in-right');
+                        targetScreen.classList.add('active');
+                        targetScreen.style.display = ''; // Повертаємо display до CSS
+                        
+                        // Спеціальні дії для екранів
+                        if (targetScreenId === 'history-screen') {
+                            loadHistory();
+                        }
+                    }, 50);
+
+                }, 500); // Час анімації
+            } else {
+                // Якщо перший запуск або перехід на той самий екран
+                screens.forEach(screen => screen.classList.remove('active'));
+                targetScreen.classList.add('active');
+            }
+        }
+
+        // ==================== 4. Логіка Вікторини ====================
+
+        /** Ініціалізує вікторину */
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            correctAnswersCount = 0;
+            loadQuestion();
+            showScreen('quiz-screen');
+        }
+
+        /** Завантажує поточне питання та варіанти відповідей */
+        function loadQuestion() {
+            if (currentQuestionIndex >= totalQuestions) {
+                return showResults();
+            }
+
+            const currentQuestion = quizData[currentQuestionIndex];
+            document.getElementById('question-counter').textContent = `Питання ${currentQuestionIndex + 1}/${totalQuestions}`;
+            document.getElementById('question-text').textContent = currentQuestion.question;
+
+            const optionsList = document.getElementById('options-list');
+            optionsList.innerHTML = ''; // Очищаємо попередні варіанти
+
+            currentQuestion.options.forEach(option => {
+                const li = document.createElement('li');
+                const button = document.createElement('button');
+                button.className = 'option-button';
+                button.textContent = option;
+                button.onclick = () => handleAnswer(option, currentQuestion.answer);
+                li.appendChild(button);
+                optionsList.appendChild(li);
+            });
+        }
+
+        /** Обробляє вибір відповіді */
+        function handleAnswer(selectedAnswer, correctAnswer) {
+            if (selectedAnswer === correctAnswer) {
+                correctAnswersCount++;
+            }
+
+            // Блокуємо кнопки після вибору
+            document.querySelectorAll('.option-button').forEach(btn => btn.disabled = true);
+
+            // Невелика пауза для користувача перед переходом
+            setTimeout(() => {
+                currentQuestionIndex++;
+                loadQuestion();
+            }, 500);
+        }
+
+        /** Відображає результати та зберігає їх */
+        function showResults() {
+            document.getElementById('score').textContent = `${correctAnswersCount}/${totalQuestions}`;
+            saveResult(correctAnswersCount, totalQuestions);
+            showScreen('results-screen');
+        }
+
+        // ==================== 5. Логіка Історії (LocalStorage) ====================
+
+        /**
+         * Зберігає результат поточної вікторини у LocalStorage.
+         * @param {number} score - Кількість правильних відповідей.
+         * @param {number} total - Загальна кількість питань.
+         */
+        function saveResult(score, total) {
+            const history = JSON.parse(localStorage.getItem('quizHistory')) || [];
+            const result = {
+                score: score,
+                total: total,
+                date: new Date().toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            };
+            history.push(result);
+            // Зберігаємо лише останні 10 результатів
+            localStorage.setItem('quizHistory', JSON.stringify(history.slice(-10)));
+        }
+
+        /** Завантажує та відображає історію результатів */
+        function loadHistory() {
+            const historyList = document.getElementById('history-list');
+            historyList.innerHTML = '';
+            const history = JSON.parse(localStorage.getItem('quizHistory')) || [];
+
+            if (history.length === 0) {
+                historyList.innerHTML = '<li>Історія порожня. Пройдіть вікторину!</li>';
+                return;
+            }
+
+            // Відображаємо історію у зворотному порядку (найновіші зверху)
+            history.reverse().forEach((item, index) => {
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <span>Спроба #${history.length - index}:</span>
+                    <span class="correct-history">${item.score}/${item.total} правильних</span>
+                    <span class="date-history">${item.date}</span>
+                `;
+                historyList.appendChild(li);
+            });
+        }
+
+        // Початкове завантаження: переконайтеся, що відображається стартовий екран
+        document.addEventListener('DOMContentLoaded', () => {
+            showScreen('start-screen');
+        });
+    </script>
+</body>
+</html>
